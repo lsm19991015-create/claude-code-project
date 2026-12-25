@@ -1,0 +1,45 @@
+const { setup } = require('./harness.js');
+const fs = require('fs');
+const ids = ['c779349278cbac9b201a70fb74734bc7','023ccf8541b88e3adbeb9e4b60a360fe','b1c7f4b28918139cfa9c6dc8a368ea76','f47b069d7b5506cdfb79eccbf0fdcd06','640d8ff3414c9ab86a92fedf1a2ed7eb','ab60657829ae2fc5315539fcf63b4444'];
+const BK = '9vuu2qmxs', out = {};
+const bar = async (pg, sel) => { await pg.evaluate(() => document.querySelector('#reader').classList.remove('hide')); await pg.waitForTimeout(260); await pg.click(sel); };
+const until = async (p, fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(fn)) return true; await p.waitForTimeout(100); } return false; };
+const st = p => p.evaluate(() => ({ n: document.querySelectorAll('#text > p, #text > h2').length, en: [...document.querySelectorAll('#text > p, #text > h2')].filter(e => /^EN:/.test(e.textContent)).length, h1: document.querySelector('#text h1')?.textContent, trn: document.querySelector('.chd .trn')?.textContent, kind: document.querySelector('#text').dataset.tr }));
+(async () => {
+  const H = await setup(process.env.PAGE||__dirname + '/../index.html');
+  ids.forEach((id, k) => H.state.blobs.set(id, fs.readFileSync(__dirname + `/novel/chunks/aavs-${k + 1}.json`, 'utf8')));
+  const o = await H.newPage({ owner: true, sample: 'ok', delay: 40 });
+  await o.goto(H.ORIGIN + '/#b-' + BK + '-1'); await o.waitForTimeout(700);
+  await bar(o, '#r-lang'); await o.click('#l-list [data-tl="en"]');
+  await until(o, () => !document.querySelector('#text .pend') && document.querySelector('#trp').hidden && (document.querySelector('#text > p:not(.sep)')?.textContent || '').startsWith('EN:'));
+  await bar(o, '#r-next'); await o.waitForTimeout(300);
+  await until(o, () => !document.querySelector('#text .pend') && document.querySelector('#trp').hidden && (document.querySelector('#text > p:not(.sep)')?.textContent || '').startsWith('EN:'));
+  await bar(o, '#r-lang'); await o.waitForTimeout(400);
+  out.own = await o.evaluate(() => ({ hidden: document.querySelector('#l-own').hidden, st: document.querySelector('#l-own-st').textContent, dis: document.querySelector('#l-save').disabled }));
+  const blobsBefore = H.state.blobs.size;
+  await o.click('#l-save'); await o.waitForTimeout(1500);
+  const doc = H.state.published.at(-1);
+  const L = JSON.parse(/<script type="application\/json" id="lib">(.*?)<\/script>/s.exec(doc)[1]);
+  const tr = L.books.find(b => b.id === BK).tr.en;
+  out.saved = { keys: Object.keys(tr), c01: [tr.c[0], tr.c[1], tr.c[2]], n: tr.n, chunks: tr.chunks.length, t: tr.t, ch0: tr.ch[0], g: Object.keys(tr.g).length, newBlobs: H.state.blobs.size - blobsBefore, docHasLt: /id="lib">[^<]*<(?!\/script)/.test(doc) };
+  out.ownErr = o.errors;
+  // signed-out viewer of the new version, English preset
+  const v = await H.newPage({});
+  await v.goto(H.ORIGIN + '/'); await v.evaluate(() => localStorage.setItem('ns:set', JSON.stringify({ tl: 'en' })));
+  await v.goto(H.ORIGIN + '/#b-' + BK + '-1'); await v.reload(); await v.waitForTimeout(1200);
+  out.v1 = await st(v);
+  await bar(v, '#r-next'); await v.waitForTimeout(800); out.v2 = await st(v);
+  await bar(v, '#r-next'); await v.waitForTimeout(800); out.v3 = await st(v);
+  await bar(v, '#r-lang'); await v.waitForTimeout(200);
+  out.vsheet = await v.evaluate(() => [...document.querySelectorAll('#l-list button')].slice(0, 3).map(b => b.textContent + (b.disabled ? '(x)' : '')));
+  await v.goto(H.ORIGIN + '/'); await v.waitForTimeout(500);
+  out.vlib = await v.evaluate(() => [...document.querySelectorAll('#grid .card b')].map(e => e.textContent));
+  // owner deletes the book: translation chunks go too
+  const o2 = await H.newPage({ owner: true });
+  await o2.goto(H.ORIGIN + '/'); await o2.waitForTimeout(600);
+  await o2.click(`[data-del="${BK}"]`); await o2.click('#del-go'); await o2.waitForTimeout(1500);
+  out.afterDel = { trChunkLeft: tr.chunks.filter(id => H.state.blobs.has(id)).length, srcLeft: ids.filter(id => H.state.blobs.has(id)).length };
+  out.errs = v.errors.concat(o2.errors);
+  console.log(JSON.stringify(out, null, 1));
+  await H.browser.close();
+})().catch(e => { console.error(e); process.exit(1) });

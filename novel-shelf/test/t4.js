@@ -1,0 +1,44 @@
+const { setup } = require('./harness');
+const fs = require('fs');
+const SKIP = true;
+const F = __dirname + '/fixtures/';
+const D = __dirname + '/fx2/';
+const S = __dirname + '/shots/';
+(async () => {
+  const H = await setup(__dirname + '/../index.html');
+  const p = await H.newPage({ owner: true, offline: true });
+  await p.goto(H.ORIGIN + '/'); await p.waitForTimeout(500);
+  async function tryFiles(files, label, show = 10) {
+    await p.click('#btn-up'); await p.waitForTimeout(150);
+    await p.setInputFiles('#up-file', files); await p.waitForTimeout(700);
+    const sum = await p.textContent('#up-sum'), err = await p.textContent('#up-err');
+    const pv = await p.$$eval('#up-pv h4, #up-pv div', els => els.map(e => (e.tagName === 'H4' ? '## ' : '   ') + e.textContent));
+    console.log(`\n[${label}] title="${await p.inputValue('#up-title')}" author="${await p.inputValue('#up-author')}" ${err ? 'ERR ' + err : ''}\n  ${sum}\n  ${pv.slice(0, show).join('\n  ')}`);
+  }
+  const buf = (n, name) => ({ name, mimeType: 'text/plain', buffer: fs.readFileSync(n) });
+  await tryFiles([F + 'test.epub'], 'epub', 2); await p.click('#up-cancel');
+  await tryFiles([F + 'saga_euckr.txt'], 'saga EUC-KR', 4);
+  await p.click('#up-go'); await p.waitForTimeout(2500);
+  await p.click('.card >> nth=0 >> a'); await p.waitForSelector('#text p'); await p.waitForTimeout(300);
+  console.log('\nsaga opened:', await p.textContent('#r-sub'), '| paragraphs:', await p.$$eval('#text > p', e => e.length));
+  await p.mouse.wheel(0, 900); await p.waitForTimeout(500);
+  await p.keyboard.press('b'); await p.waitForTimeout(200);
+  console.log('toast:', await p.textContent('#toast'));
+  await p.keyboard.press('f'); await p.waitForTimeout(300);
+  await p.fill('#f-q', '홍수'); await p.press('#f-q', 'Enter'); await p.waitForTimeout(800);
+  console.log('search none:', await p.textContent('#f-st'));
+  await p.fill('#f-q', '감나무가 흔들렸다'); await p.press('#f-q', 'Enter'); await p.waitForTimeout(800);
+  console.log('search2:', await p.textContent('#f-st'));
+  await p.screenshot({ path: S + 'find-desk.png' });
+  const items = await p.$$('#f-list .fr'); await items[120].click(); await p.waitForTimeout(700);
+  console.log('jumped to:', await p.textContent('#r-sub'), 'marks:', await p.$$eval('#text mark', e => e.length), 'mark visible:', await p.$eval('#text mark', m => { const r = m.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }));
+  await p.screenshot({ path: S + 'find-jump.png' });
+  await p.mouse.move(600, 20); await p.waitForTimeout(300);
+  await p.click('#r-toc'); await p.click('.tabs [data-tab="bm"]'); await p.waitForTimeout(200);
+  console.log('bookmarks:', await p.$$eval('#bm-list .fr', e => e.map(x => x.textContent.slice(0, 40))));
+  await p.screenshot({ path: S + 'bm-desk.png' });
+  await p.click('#bm-list .fr'); await p.waitForTimeout(600);
+  console.log('back at bookmark:', await p.textContent('#r-sub'), 'y', await p.evaluate(() => scrollY));
+  console.log('errors:', p.errors);
+  await H.browser.close();
+})().catch(e => { console.error(e); process.exit(1); });

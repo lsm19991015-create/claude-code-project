@@ -1,0 +1,6 @@
+- 치유사: 治愈师 (g18: ch88-93) -> 治疗师
+- 물레 in ch39 (g09): 纺车 -> 水车 if it is Marten's waterwheel (check context)
+- 우리 별 / 小星星: g11 switched to 『致我的小星星』 (g16); check other chapters
+- ch41 "그 애" in 970 note -> 她 (Clarisse), per g10 ch47
+- check ch64 '빠진 코' = dropped stitch (漏针/漏掉的针脚), consistent with ch65/68
+- 녹는 선: g14 now 保险丝, g15 now 熔断丝 (they swapped) -> unify to 保险丝 in ch65-74

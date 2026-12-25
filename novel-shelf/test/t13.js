@@ -1,0 +1,25 @@
+const { setup } = require('./harness.js');
+const { devices } = require('playwright');
+const fs = require('fs');
+const ids = ['c779349278cbac9b201a70fb74734bc7','023ccf8541b88e3adbeb9e4b60a360fe','b1c7f4b28918139cfa9c6dc8a368ea76','f47b069d7b5506cdfb79eccbf0fdcd06','640d8ff3414c9ab86a92fedf1a2ed7eb','ab60657829ae2fc5315539fcf63b4444'];
+const BK = '9vuu2qmxs';
+const until = async (p, fn, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(fn)) return true; await p.waitForTimeout(100); } return false; };
+(async () => {
+  const H = await setup(process.env.PAGE);
+  ids.forEach((id, k) => H.state.blobs.set(id, fs.readFileSync(__dirname + `/novel/chunks/aavs-${k + 1}.json`, 'utf8')));
+  const d = await H.newPage({ sample: 'ok', delay: 60, locale: 'ko-KR', dsf: 2 });
+  await d.goto(H.ORIGIN + '/#b-' + BK + '-1'); await d.waitForTimeout(900);
+  await d.screenshot({ path: 'shots/box-ko-desk.png' });
+  await d.click('.trbox [data-tl="en"]');
+  await until(d, () => !document.querySelector('#text .pend') && document.querySelector('#trp').hidden);
+  await d.click('.trbox [data-bi]'); await d.waitForTimeout(300);
+  await d.screenshot({ path: 'shots/box-en-bi-desk.png' });
+  const p = await H.newPage({ sample: 'ok', delay: 2500, device: devices['iPhone 13'], locale: 'ko-KR', dark: true });
+  await p.goto(H.ORIGIN + '/#b-' + BK + '-2'); await p.waitForTimeout(900);
+  await p.screenshot({ path: 'shots/box-ko-phone.png' });
+  await p.click('.trbox [data-tl="ja"]'); await p.waitForTimeout(3400);
+  await p.screenshot({ path: 'shots/box-ja-phone.png' });
+  const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  console.log(JSON.stringify({ ov, errs: d.errors.concat(p.errors) }));
+  await H.browser.close();
+})().catch(e => { console.error(e); process.exit(1) });
